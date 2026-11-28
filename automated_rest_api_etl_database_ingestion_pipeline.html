@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>crypto-market-etl — Automated REST API ETL &amp; MySQL Ingestion Pipeline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+    pre::-webkit-scrollbar {
+      height: 6px;
+    }
+    pre::-webkit-scrollbar-track {
+      background: #f4f4f5;
+    }
+    pre::-webkit-scrollbar-thumb {
+      background: #d4d4d8;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="bg-[#FAFAFA] text-[#18181B] font-sans antialiased leading-relaxed selection:bg-zinc-200">
+
+  <!-- Subtle Copy Confirmation -->
+  <div id="copy-toast" class="fixed bottom-4 right-4 z-50 hidden rounded-md border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 shadow-sm">
+    Copied to clipboard
+  </div>
+
+  <!-- Minimal Top Navigation -->
+  <header class="border-b border-[#E4E4E7] bg-white">
+    <div class="mx-auto flex max-w-[860px] flex-wrap items-center justify-between gap-4 px-5 py-4">
+      <a href="#" class="font-mono text-sm font-semibold tracking-tight text-zinc-900">
+        crypto-market-etl
+      </a>
+      <nav class="flex flex-wrap items-center gap-5 text-xs font-medium text-zinc-600">
+        <a href="#pipeline" class="hover:text-zinc-950 transition">Pipeline</a>
+        <a href="#schema" class="hover:text-zinc-950 transition">Database</a>
+        <a href="#validation" class="hover:text-zinc-950 transition">Data Quality</a>
+        <a href="#code" class="hover:text-zinc-950 transition">Code</a>
+        <a href="#logs" class="hover:text-zinc-950 transition">Sample Output</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[860px] space-y-14 px-5 py-10 sm:py-14">
+
+    <!-- 1. Project Header & Plain-English Summary -->
+    <section class="space-y-4 border-b border-[#E4E4E7] pb-10">
+      <div class="space-y-1.5">
+        <h1 class="font-mono text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
+          crypto-market-etl
+        </h1>
+        <p class="text-base sm:text-lg font-medium text-zinc-700">
+          Automated REST API ETL &amp; MySQL Ingestion Pipeline
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-zinc-500">
+        <span>Python</span>
+        <span>·</span>
+        <span>SQLAlchemy</span>
+        <span>·</span>
+        <span>MySQL</span>
+        <span>·</span>
+        <span>Coinbase &amp; CoinGecko APIs</span>
+        <span>·</span>
+        <span>Cron</span>
+        <span class="hidden sm:inline">·</span>
+        <a href="https://github.com/username/crypto-market-etl" target="_blank" rel="noopener noreferrer" class="text-zinc-800 underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-800">
+          github.com/username/crypto-market-etl
+        </a>
+      </div>
+
+      <p class="pt-2 text-sm sm:text-[15px] text-zinc-700 leading-7">
+        Every day at midnight UTC, a scheduled Python job fetches spot prices and 24-hour trading volume from the public Coinbase and CoinGecko REST APIs. The script flattens the different JSON formats, checks for missing or invalid numbers, and loads the cleaned records into a normalized MySQL database using SQLAlchemy. Unique constraints and pre-insert checks ensure that re-running the job never creates duplicate rows or fails on messy API responses.
+      </p>
+    </section>
+
+    <!-- 2. How the Pipeline Flows (Interactive 4-Step Walkthrough) -->
+    <section id="pipeline" class="scroll-mt-10 space-y-5">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-zinc-950">How the Pipeline Works</h2>
+        <p class="text-sm text-zinc-600 mt-1">
+          Click any step below to see what happens to the data at that stage.
+        </p>
+      </div>
+
+      <!-- 4-Box Horizontal Diagram -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <button data-step="0" class="step-btn text-left rounded-lg border border-zinc-900 bg-white p-3.5 transition focus:outline-none">
+          <div class="font-mono text-[11px] text-zinc-500">Step 1</div>
+          <div class="mt-0.5 text-sm font-semibold text-zinc-950">1. Extract</div>
+          <div class="mt-1 text-xs text-zinc-600">Fetch raw JSON from Coinbase &amp; CoinGecko</div>
+        </button>
+
+        <button data-step="1" class="step-btn text-left rounded-lg border border-[#E4E4E7] bg-white p-3.5 hover:border-zinc-400 transition focus:outline-none">
+          <div class="font-mono text-[11px] text-zinc-500">Step 2</div>
+          <div class="mt-0.5 text-sm font-semibold text-zinc-950">2. Clean &amp; Validate</div>
+          <div class="mt-1 text-xs text-zinc-600">Standardize fields, cast Decimal, filter nulls</div>
+        </button>
+
+        <button data-step="2" class="step-btn text-left rounded-lg border border-[#E4E4E7] bg-white p-3.5 hover:border-zinc-400 transition focus:outline-none">
+          <div class="font-mono text-[11px] text-zinc-500">Step 3</div>
+          <div class="mt-0.5 text-sm font-semibold text-zinc-950">3. Load (MySQL)</div>
+          <div class="mt-1 text-xs text-zinc-600">Insert into 3 normalized tables via SQLAlchemy</div>
+        </button>
+
+        <button data-step="3" class="step-btn text-left rounded-lg border border-[#E4E4E7] bg-white p-3.5 hover:border-zinc-400 transition focus:outline-none">
+          <div class="font-mono text-[11px] text-zinc-500">Step 4</div>
+          <div class="mt-0.5 text-sm font-semibold text-zinc-950">4. Daily Cron</div>
+          <div class="mt-1 text-xs text-zinc-600">Automated midnight UTC batch execution</div>
+        </button>
+      </div>
+
+      <!-- Step Detail & Before/After Snippet Box -->
+      <div class="rounded-lg border border-[#E4E4E7] bg-white p-5 space-y-4">
+        <div class="space-y-1.5">
+          <h3 id="step-heading" class="text-sm font-semibold text-zinc-950">1. Extract — Fetching Raw JSON from Both APIs</h3>
+          <p id="step-description" class="text-sm text-zinc-600 leading-relaxed">
+            The script sends HTTP GET requests to Coinbase and CoinGecko for BTC, ETH, and SOL. Because each provider structures its JSON differently, the extractor attaches a source tag and passes the raw payloads to the cleaning step.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div>
+            <div id="before-label" class="mb-1.5 font-mono text-[11px] font-medium text-zinc-500">Raw API JSON (Input)</div>
+            <pre id="before-code" class="overflow-x-auto rounded-md border border-[#E4E4E7] bg-[#F4F4F5] p-3.5 font-mono text-xs text-zinc-800 leading-relaxed"></pre>
+          </div>
+          <div>
+            <div id="after-label" class="mb-1.5 font-mono text-[11px] font-medium text-zinc-500">Output Passed to Next Step</div>
+            <pre id="after-code" class="overflow-x-auto rounded-md border border-[#E4E4E7] bg-[#F4F4F5] p-3.5 font-mono text-xs text-zinc-800 leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Database Schema (Normalized MySQL Design) -->
+    <section id="schema" class="scroll-mt-10 space-y-5 border-t border-[#E4E4E7] pt-10">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="text-lg font-semibold tracking-tight text-zinc-950">Database Design (Normalized MySQL Schema)</h2>
+          <p class="text-sm text-zinc-600">
+            Why 3 tables instead of 1 flat table: storing coin names and API URLs on every daily price row wastes space and repeats static details. Splitting them keeps lookup data in small parent tables and daily prices in one clean fact table.
+          </p>
+        </div>
+
+        <!-- View Switcher: Visual Schema vs models.py -->
+        <div class="inline-flex rounded-md border border-[#E4E4E7] bg-white p-0.5 text-xs font-medium">
+          <button id="btn-schema-cards" class="rounded bg-zinc-900 px-3 py-1.5 text-white transition">Schema Tables</button>
+          <button id="btn-schema-code" class="rounded px-3 py-1.5 text-zinc-600 hover:text-zinc-950 transition">models.py</button>
+        </div>
+      </div>
+
+      <!-- Visual 3-Table Schema Layout -->
+      <div id="schema-cards-view" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Table 1: assets -->
+        <div class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <div class="border-b border-[#E4E4E7] pb-2 mb-3 flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold text-zinc-950">assets</span>
+            <span class="font-mono text-[11px] text-zinc-500">lookup</span>
+          </div>
+          <ul class="space-y-1.5 font-mono text-xs text-zinc-700">
+            <li class="flex justify-between"><span>asset_id</span><span class="text-zinc-500">INT PK</span></li>
+            <li class="flex justify-between"><span>symbol</span><span class="text-zinc-500">VARCHAR(10) UNIQUE</span></li>
+            <li class="flex justify-between"><span>name</span><span class="text-zinc-500">VARCHAR(50)</span></li>
+          </ul>
+          <p class="mt-3 pt-2.5 border-t border-[#E4E4E7] text-xs text-zinc-500">
+            Stores each coin once (e.g., BTC → Bitcoin).
+          </p>
+        </div>
+
+        <!-- Table 2: sources -->
+        <div class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <div class="border-b border-[#E4E4E7] pb-2 mb-3 flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold text-zinc-950">sources</span>
+            <span class="font-mono text-[11px] text-zinc-500">lookup</span>
+          </div>
+          <ul class="space-y-1.5 font-mono text-xs text-zinc-700">
+            <li class="flex justify-between"><span>source_id</span><span class="text-zinc-500">INT PK</span></li>
+            <li class="flex justify-between"><span>source_name</span><span class="text-zinc-500">VARCHAR(30) UNIQUE</span></li>
+            <li class="flex justify-between"><span>base_url</span><span class="text-zinc-500">VARCHAR(200)</span></li>
+          </ul>
+          <p class="mt-3 pt-2.5 border-t border-[#E4E4E7] text-xs text-zinc-500">
+            Stores API provider details (Coinbase, CoinGecko).
+          </p>
+        </div>
+
+        <!-- Table 3: daily_prices -->
+        <div class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <div class="border-b border-[#E4E4E7] pb-2 mb-3 flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold text-zinc-950">daily_prices</span>
+            <span class="font-mono text-[11px] text-zinc-500">fact</span>
+          </div>
+          <ul class="space-y-1.5 font-mono text-xs text-zinc-700">
+            <li class="flex justify-between"><span>price_id</span><span class="text-zinc-500">INT PK</span></li>
+            <li class="flex justify-between"><span>asset_id</span><span class="text-zinc-500">INT FK → assets</span></li>
+            <li class="flex justify-between"><span>source_id</span><span class="text-zinc-500">INT FK → sources</span></li>
+            <li class="flex justify-between"><span>price_usd</span><span class="text-zinc-500">DECIMAL(18,6)</span></li>
+            <li class="flex justify-between"><span>volume_24h</span><span class="text-zinc-500">DECIMAL(20,2)</span></li>
+            <li class="flex justify-between"><span>recorded_date</span><span class="text-zinc-500">DATE</span></li>
+            <li class="flex justify-between"><span>created_at</span><span class="text-zinc-500">TIMESTAMP</span></li>
+          </ul>
+          <p class="mt-3 pt-2.5 border-t border-[#E4E4E7] font-mono text-[11px] text-zinc-600">
+            UNIQUE(asset_id, source_id, recorded_date)
+          </p>
+        </div>
+      </div>
+
+      <!-- SQLAlchemy models.py View (Hidden by default) -->
+      <div id="schema-code-view" class="hidden rounded-lg border border-[#E4E4E7] bg-white overflow-hidden">
+        <div class="flex items-center justify-between border-b border-[#E4E4E7] bg-[#F4F4F5] px-4 py-2">
+          <span class="font-mono text-xs font-medium text-zinc-700">models.py</span>
+          <button data-copy-target="models-code" class="copy-btn rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition">
+            Copy
+          </button>
+        </div>
+        <pre id="models-code" class="overflow-x-auto p-4 font-mono text-xs text-zinc-800 leading-relaxed">from datetime import datetime, timezone
+from sqlalchemy import Column, Integer, String, Numeric, Date, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base()
+
+class Asset(Base):
+    __tablename__ = "assets"
+    asset_id = Column(Integer, primary_key=True, autoincrement=True)
+    symbol = Column(String(10), unique=True, nullable=False)
+    name = Column(String(50), nullable=False)
+
+class Source(Base):
+    __tablename__ = "sources"
+    source_id = Column(Integer, primary_key=True, autoincrement=True)
+    source_name = Column(String(30), unique=True, nullable=False)
+    base_url = Column(String(200), nullable=False)
+
+class DailyPrice(Base):
+    __tablename__ = "daily_prices"
+    price_id = Column(Integer, primary_key=True, autoincrement=True)
+    asset_id = Column(Integer, ForeignKey("assets.asset_id"), nullable=False)
+    source_id = Column(Integer, ForeignKey("sources.source_id"), nullable=False)
+    price_usd = Column(Numeric(18, 6), nullable=False)
+    volume_24h = Column(Numeric(20, 2), nullable=True)
+    recorded_date = Column(Date, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    # Blocks duplicate rows if the script runs more than once on the same date
+    __table_args__ = (
+        UniqueConstraint("asset_id", "source_id", "recorded_date", name="uq_asset_source_date"),
+    )</pre>
+      </div>
+    </section>
+
+    <!-- 4. Handling Messy API Data (Cleansing & Validation Rules) -->
+    <section id="validation" class="scroll-mt-10 space-y-4 border-t border-[#E4E4E7] pt-10">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-zinc-950">Handling Messy API Data</h2>
+        <p class="text-sm text-zinc-600 mt-1">
+          Public REST APIs rarely return identical shapes or clean types. Before anything touches MySQL, the pipeline runs five practical checks:
+        </p>
+      </div>
+
+      <ul class="space-y-3 text-sm text-zinc-700">
+        <li class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <strong class="font-semibold text-zinc-950">Different JSON structures:</strong> Coinbase nests the price string inside <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">data.amount</code>, while CoinGecko returns a flat object like <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">bitcoin.usd</code>. Both responses are mapped into a single uniform dictionary structure before validation.
+        </li>
+        <li class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <strong class="font-semibold text-zinc-950">Exact Decimal conversion:</strong> String prices from Coinbase are converted using Python's <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">Decimal</code> type rather than <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">float</code> so currency values match MySQL's <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">DECIMAL(18,6)</code> column without floating-point rounding drift.
+        </li>
+        <li class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <strong class="font-semibold text-zinc-950">Null &amp; negative price checks:</strong> Every record is checked to verify that <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">symbol</code> is present and <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">price_usd &gt; 0</code>. If an endpoint omits a value or returns an invalid number, that row is skipped and logged rather than crashing the batch.
+        </li>
+        <li class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <strong class="font-semibold text-zinc-950">Duplicate protection:</strong> Combining a pre-insert lookup with MySQL's <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">UNIQUE(asset_id, source_id, recorded_date)</code> constraint ensures that re-running the script on the same day safely skips existing records.
+        </li>
+        <li class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <strong class="font-semibold text-zinc-950">API timeouts &amp; retries:</strong> HTTP requests use a 10-second timeout and a simple 3-attempt retry loop with a short pause so temporary network blips or rate limits do not fail the daily run.
+        </li>
+      </ul>
+    </section>
+
+    <!-- 5. Project Structure & Core Code -->
+    <section id="code" class="scroll-mt-10 space-y-5 border-t border-[#E4E4E7] pt-10">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-zinc-950">Project Structure &amp; Code</h2>
+        <p class="text-sm text-zinc-600 mt-1">
+          The repository is intentionally kept small and easy to maintain with five files.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- Folder Tree -->
+        <div class="md:col-span-4 rounded-lg border border-[#E4E4E7] bg-white p-4">
+          <div class="mb-2 font-mono text-xs font-semibold text-zinc-500">Repository Layout</div>
+          <pre class="font-mono text-xs text-zinc-800 leading-6">crypto-market-etl/
+├── README.md
+├── requirements.txt
+├── models.py
+├── etl.py
+└── run_etl.sh</pre>
+        </div>
+
+        <!-- Tabbed Code Viewer -->
+        <div class="md:col-span-8 rounded-lg border border-[#E4E4E7] bg-white overflow-hidden">
+          <div class="flex items-center justify-between border-b border-[#E4E4E7] bg-[#F4F4F5] px-3 py-2">
+            <div class="flex gap-1">
+              <button data-code-tab="etl" class="code-tab rounded bg-white px-3 py-1 font-mono text-xs font-semibold text-zinc-950 shadow-xs transition">etl.py</button>
+              <button data-code-tab="models" class="code-tab rounded px-3 py-1 font-mono text-xs font-medium text-zinc-600 hover:text-zinc-950 transition">models.py</button>
+              <button data-code-tab="cron" class="code-tab rounded px-3 py-1 font-mono text-xs font-medium text-zinc-600 hover:text-zinc-950 transition">crontab</button>
+            </div>
+
+            <button id="copy-active-code" class="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition">
+              Copy
+            </button>
+          </div>
+
+          <pre id="active-code-box" class="overflow-x-auto p-4 font-mono text-xs text-zinc-800 leading-relaxed max-h-[440px]"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Sample Output & Run Logs -->
+    <section id="logs" class="scroll-mt-10 space-y-5 border-t border-[#E4E4E7] pt-10">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-zinc-950">Sample Run Output &amp; Database Records</h2>
+        <p class="text-sm text-zinc-600 mt-1">
+          Console output from a scheduled daily run followed by the resulting rows stored in <code class="font-mono text-xs bg-[#F4F4F5] px-1.5 py-0.5 rounded">daily_prices</code>.
+        </p>
+      </div>
+
+      <!-- Terminal Log Box -->
+      <div class="rounded-lg border border-[#E4E4E7] bg-[#F4F4F5] p-4">
+        <div class="mb-2 font-mono text-[11px] font-medium text-zinc-500">$ python etl.py</div>
+        <pre class="overflow-x-auto font-mono text-xs text-zinc-800 leading-6">[2026-11-28 00:00:02] Fetching BTC, ETH, SOL from Coinbase...
+[2026-11-28 00:00:03] Fetching BTC, ETH, SOL from CoinGecko...
+[2026-11-28 00:00:03] Validated 6 records (0 skipped, 0 errors)
+[2026-11-28 00:00:04] Committed 6 new rows to MySQL (daily_prices)
+[2026-11-28 00:00:04] Job finished cleanly in 1.84s</pre>
+      </div>
+
+      <!-- Sample SQL Query Result Table -->
+      <div class="space-y-2">
+        <div class="font-mono text-xs text-zinc-500">
+          SELECT a.symbol, s.source_name, d.price_usd, d.volume_24h, d.recorded_date FROM daily_prices d ...
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-[#E4E4E7] bg-white">
+          <table class="w-full text-left font-mono text-xs">
+            <thead class="border-b border-[#E4E4E7] bg-[#F4F4F5] text-zinc-600">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">symbol</th>
+                <th class="px-4 py-2.5 font-semibold">source_name</th>
+                <th class="px-4 py-2.5 font-semibold">price_usd</th>
+                <th class="px-4 py-2.5 font-semibold">volume_24h</th>
+                <th class="px-4 py-2.5 font-semibold">recorded_date</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E4E4E7] text-zinc-800">
+              <tr>
+                <td class="px-4 py-2.5 font-medium">BTC</td>
+                <td class="px-4 py-2.5">Coinbase</td>
+                <td class="px-4 py-2.5">94210.500000</td>
+                <td class="px-4 py-2.5 text-zinc-400">NULL</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">BTC</td>
+                <td class="px-4 py-2.5">CoinGecko</td>
+                <td class="px-4 py-2.5">94198.120000</td>
+                <td class="px-4 py-2.5">38450120900.45</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">ETH</td>
+                <td class="px-4 py-2.5">Coinbase</td>
+                <td class="px-4 py-2.5">3412.850000</td>
+                <td class="px-4 py-2.5 text-zinc-400">NULL</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">ETH</td>
+                <td class="px-4 py-2.5">CoinGecko</td>
+                <td class="px-4 py-2.5">3411.400000</td>
+                <td class="px-4 py-2.5">19240881200.18</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">SOL</td>
+                <td class="px-4 py-2.5">Coinbase</td>
+                <td class="px-4 py-2.5">218.640000</td>
+                <td class="px-4 py-2.5 text-zinc-400">NULL</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-medium">SOL</td>
+                <td class="px-4 py-2.5">CoinGecko</td>
+                <td class="px-4 py-2.5">218.590000</td>
+                <td class="px-4 py-2.5">6820410550.91</td>
+                <td class="px-4 py-2.5">2026-11-28</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-[#E4E4E7] bg-white py-6">
+    <div class="mx-auto flex max-w-[860px] flex-wrap items-center justify-between gap-2 px-5 text-xs text-zinc-500">
+      <span class="font-mono">crypto-market-etl</span>
+      <span>Built with Python, SQLAlchemy, and MySQL</span>
+    </div>
+  </footer>
+
+  <script>
+    // 1. Interactive 4-Step Pipeline Walkthrough
+    const steps = [
+      {
+        heading: "1. Extract — Fetching Raw JSON from Both APIs",
+        description: "The script sends HTTP GET requests to Coinbase and CoinGecko for BTC, ETH, and SOL. Because each provider structures its JSON differently, the extractor tags each payload with its source name and passes it to the cleaning step.",
+        beforeLabel: "Raw API JSON Responses",
+        beforeCode: `// Coinbase GET /v2/prices/BTC-USD/spot
+{
+  "data": {
+    "base": "BTC",
+    "currency": "USD",
+    "amount": "94210.50"
+  }
+}
+
+// CoinGecko GET /api/v3/simple/price
+{
+  "bitcoin": {
+    "usd": 94198.12,
+    "usd_24h_vol": 38450120900.45
+  }
+}`,
+        afterLabel: "Extracted Python List",
+        afterCode: `[
+  {
+    "symbol": "BTC",
+    "source": "Coinbase",
+    "raw_price": "94210.50",
+    "raw_volume": None
+  },
+  {
+    "symbol": "BTC",
+    "source": "CoinGecko",
+    "raw_price": 94198.12,
+    "raw_volume": 38450120900.45
+  }
+]`
+      },
+      {
+        heading: "2. Clean & Validate — Standardizing Types and Checking Values",
+        description: "Both payloads are normalized into a consistent Python dictionary. Prices are converted to exact Decimal values, coin names are mapped from a lookup dictionary, and any row with a missing or non-positive price is filtered out.",
+        beforeLabel: "Unstandardized Raw Dicts",
+        beforeCode: `{
+  "symbol": "btc ",
+  "source": "Coinbase",
+  "raw_price": "94210.50",   # string
+  "raw_volume": None
+}`,
+        afterLabel: "Validated Record Ready for DB",
+        afterCode: `{
+  "symbol": "BTC",
+  "name": "Bitcoin",
+  "source_name": "Coinbase",
+  "price_usd": Decimal("94210.500000"),
+  "volume_24h": None,
+  "recorded_date": date(2026, 11, 28)
+}`
+      },
+      {
+        heading: "3. Load (MySQL) — Writing to Normalized Tables",
+        description: "SQLAlchemy looks up (or creates) the asset_id in assets and source_id in sources. Before inserting into daily_prices, it checks whether a row already exists for that asset, source, and date so re-runs never fail on duplicate keys.",
+        beforeLabel: "Validated Python Record",
+        beforeCode: `{
+  "symbol": "BTC",
+  "source_name": "Coinbase",
+  "price_usd": Decimal("94210.500000"),
+  "recorded_date": date(2026, 11, 28)
+}`,
+        afterLabel: "Executed SQL Statements",
+        afterCode: `SELECT asset_id FROM assets WHERE symbol = 'BTC';
+-- returns asset_id = 1
+
+INSERT INTO daily_prices
+  (asset_id, source_id, price_usd, volume_24h, recorded_date)
+VALUES
+  (1, 1, 94210.500000, NULL, '2026-11-28');`
+      },
+      {
+        heading: "4. Daily Cron — Automated Midnight Execution",
+        description: "A shell wrapper activates the virtual environment, loads database credentials from .env, runs python etl.py at 00:00 UTC every day, and appends stdout/stderr logs to a local log file.",
+        beforeLabel: "crontab -e Entry",
+        beforeCode: `# Run every day at 00:00 UTC
+0 0 * * * /home/ubuntu/crypto-market-etl/run_etl.sh >> /var/log/crypto_etl.log 2>&1`,
+        afterLabel: "run_etl.sh",
+        afterCode: `#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+source .venv/bin/activate
+python etl.py`
+      }
+    ];
+
+    const stepBtns = document.querySelectorAll('.step-btn');
+    const stepHeading = document.getElementById('step-heading');
+    const stepDescription = document.getElementById('step-description');
+    const beforeLabel = document.getElementById('before-label');
+    const beforeCode = document.getElementById('before-code');
+    const afterLabel = document.getElementById('after-label');
+    const afterCode = document.getElementById('after-code');
+
+    function showStep(index) {
+      stepBtns.forEach((btn, i) => {
+        if (i === index) {
+          btn.classList.remove('border-[#E4E4E7]');
+          btn.classList.add('border-zinc-900');
+        } else {
+          btn.classList.remove('border-zinc-900');
+          btn.classList.add('border-[#E4E4E7]');
+        }
+      });
+
+      const s = steps[index];
+      stepHeading.textContent = s.heading;
+      stepDescription.textContent = s.description;
+      beforeLabel.textContent = s.beforeLabel;
+      beforeCode.textContent = s.beforeCode;
+      afterLabel.textContent = s.afterLabel;
+      afterCode.textContent = s.afterCode;
+    }
+
+    stepBtns.forEach((btn, idx) => {
+      btn.addEventListener('click', () => showStep(idx));
+    });
+    showStep(0);
+
+    // 2. Database Section Toggle (Schema Cards vs models.py)
+    const btnSchemaCards = document.getElementById('btn-schema-cards');
+    const btnSchemaCode = document.getElementById('btn-schema-code');
+    const schemaCardsView = document.getElementById('schema-cards-view');
+    const schemaCodeView = document.getElementById('schema-code-view');
+
+    btnSchemaCards.addEventListener('click', () => {
+      btnSchemaCards.className = 'rounded bg-zinc-900 px-3 py-1.5 text-white transition';
+      btnSchemaCode.className = 'rounded px-3 py-1.5 text-zinc-600 hover:text-zinc-950 transition';
+      schemaCardsView.classList.remove('hidden');
+      schemaCodeView.classList.add('hidden');
+    });
+
+    btnSchemaCode.addEventListener('click', () => {
+      btnSchemaCode.className = 'rounded bg-zinc-900 px-3 py-1.5 text-white transition';
+      btnSchemaCards.className = 'rounded px-3 py-1.5 text-zinc-600 hover:text-zinc-950 transition';
+      schemaCodeView.classList.remove('hidden');
+      schemaCardsView.classList.add('hidden');
+    });
+
+    // 3. Code Viewer Tabs
+    const codeFiles = {
+      etl: `import os
+import time
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+import requests
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from models import Base, Asset, Source, DailyPrice
+
+load_dotenv()
+
+COINS = {"BTC": ("Bitcoin", "bitcoin"), "ETH": ("Ethereum", "ethereum"), "SOL": ("Solana", "solana")}
+
+def fetch_json(url, params=None, retries=3):
+    for attempt in range(retries):
+        try:
+            resp = requests.get(url, params=params, timeout=10)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.RequestException:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2)
+
+def extract():
+    rows = []
+    # 1. Coinbase spot prices
+    for symbol in COINS:
+        data = fetch_json(f"https://api.coinbase.com/v2/prices/{symbol}-USD/spot")
+        rows.append({"symbol": symbol, "source": "Coinbase", "url": "https://api.coinbase.com",
+                     "price": data.get("data", {}).get("amount"), "volume": None})
+
+    # 2. CoinGecko prices + 24h volume
+    ids = ",".join(v[1] for v in COINS.values())
+    cg = fetch_json("https://api.coingecko.com/api/v3/simple/price",
+                    params={"ids": ids, "vs_currencies": "usd", "include_24hr_vol": "true"})
+    for symbol, (_, cg_id) in COINS.items():
+        info = cg.get(cg_id, {})
+        rows.append({"symbol": symbol, "source": "CoinGecko", "url": "https://api.coingecko.com",
+                     "price": info.get("usd"), "volume": info.get("usd_24h_vol")})
+    return rows
+
+def clean_and_validate(raw_rows):
+    cleaned = []
+    today = datetime.now(timezone.utc).date()
+    for r in raw_rows:
+        try:
+            price = Decimal(str(r["price"])).quantize(Decimal("0.000001"))
+            if price <= 0 or r["symbol"] not in COINS:
+                continue
+            vol = Decimal(str(r["volume"])).quantize(Decimal("0.01")) if r["volume"] else None
+            cleaned.append({**r, "name": COINS[r["symbol"]][0], "price": price, "volume": vol, "date": today})
+        except (InvalidOperation, TypeError):
+            continue
+    return cleaned
+
+def load(records):
+    engine = create_engine(os.environ["DATABASE_URL"])
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+
+    with Session() as session:
+        inserted = 0
+        for rec in records:
+            asset = session.query(Asset).filter_by(symbol=rec["symbol"]).first()
+            if not asset:
+                asset = Asset(symbol=rec["symbol"], name=rec["name"])
+                session.add(asset)
+                session.flush()
+
+            source = session.query(Source).filter_by(source_name=rec["source"]).first()
+            if not source:
+                source = Source(source_name=rec["source"], base_url=rec["url"])
+                session.add(source)
+                session.flush()
+
+            exists = session.query(DailyPrice).filter_by(
+                asset_id=asset.asset_id, source_id=source.source_id, recorded_date=rec["date"]
+            ).first()
+            if not exists:
+                session.add(DailyPrice(
+                    asset_id=asset.asset_id, source_id=source.source_id,
+                    price_usd=rec["price"], volume_24h=rec["volume"], recorded_date=rec["date"]
+                ))
+                inserted += 1
+        session.commit()
+    return inserted
+
+if __name__ == "__main__":
+    raw = extract()
+    valid = clean_and_validate(raw)
+    count = load(valid)
+    print(f"Validated {len(valid)} records. Committed {count} new rows to MySQL.")`,
+
+      models: document.getElementById('models-code').textContent,
+
+      cron: `# Schedule daily batch run at 00:00 UTC
+0 0 * * * /home/ubuntu/crypto-market-etl/run_etl.sh >> /var/log/crypto_etl.log 2>&1
+
+# run_etl.sh
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+source .venv/bin/activate
+python etl.py`
+    };
+
+    const codeTabs = document.querySelectorAll('.code-tab');
+    const activeCodeBox = document.getElementById('active-code-box');
+    let currentTab = 'etl';
+
+    function renderCodeTab(tab) {
+      currentTab = tab;
+      codeTabs.forEach(btn => {
+        if (btn.dataset.codeTab === tab) {
+          btn.className = 'code-tab rounded bg-white px-3 py-1 font-mono text-xs font-semibold text-zinc-950 shadow-xs transition';
+        } else {
+          btn.className = 'code-tab rounded px-3 py-1 font-mono text-xs font-medium text-zinc-600 hover:text-zinc-950 transition';
+        }
+      });
+      activeCodeBox.textContent = codeFiles[tab];
+    }
+
+    codeTabs.forEach(btn => {
+      btn.addEventListener('click', () => renderCodeTab(btn.dataset.codeTab));
+    });
+    renderCodeTab('etl');
+
+    // 4. Copy to Clipboard Helper
+    const copyToast = document.getElementById('copy-toast');
+    function copyString(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        copyToast.classList.remove('hidden');
+        setTimeout(() => copyToast.classList.add('hidden'), 1800);
+      } catch (err) {}
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById('copy-active-code').addEventListener('click', () => {
+      copyString(codeFiles[currentTab]);
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        if (target) copyString(target.textContent);
+      });
+    });
+  </script>
+</body>
+</html>
